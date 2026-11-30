@@ -361,3 +361,21 @@ async function boot(session){uid=session.user.id;const ym=todayS().slice(0,7);
  if(needPw&&session)return showAuth('setpw');
  if(!session)return showAuth('login');
  await boot(session)})();
+
+
+/* ---------- fejlmelding ---------- */
+function openBug(){
+ $('#modal').innerHTML=`<div class="ov" data-act="mclose"><div class="md" role="dialog" aria-modal="true">
+ <h2>Fejlmeld</h2><div class="mu" style="margin-top:4px">Beskriv kort, hvad der gik galt, og hvad du var i gang med. Beskeden sendes til Jacob.</div>
+ <label for="bt">Beskrivelse af problemet</label><textarea id="bt" class="fl" rows="5" maxlength="4000" placeholder="Fx: Når jeg trykker Gem på en registrering, sker der ingenting …"></textarea>
+ <div id="merr"></div><div class="row" style="margin-top:16px"><button class="b a" data-act="bsend">Send fejlmelding</button><button class="b" data-act="mclose">Annullér</button></div></div></div>`;
+ setTimeout(()=>{const x=$('#bt');if(x)x.focus()},60)}
+async function sendBug(btn){const txt=(($('#bt')||{}).value||'').trim();
+ if(txt.length<5){$('#merr').innerHTML='<div class="err">Skriv en kort beskrivelse af problemet.</div>';return}
+ btn.disabled=true;btn.textContent='Sender …';$('#merr').innerHTML='';
+ try{const {data,error}=await sb.functions.invoke('fejlmeld',{body:{text:txt,view:S.view,ua:navigator.userAgent,screen:innerWidth+'×'+innerHeight,url:location.href}});
+  if(error||!data||!data.ok)throw new Error((data&&data.error)||'Fejlmeldingen kunne ikke sendes lige nu.');
+  $('#modal .md').innerHTML='<h2>Tak!</h2><div class="inf" style="margin-top:10px">Din fejlmelding er sendt til Jacob.</div><div class="row" style="margin-top:16px"><button class="b a" data-act="mclose">Luk</button></div>'}
+ catch(e){btn.disabled=false;btn.textContent='Send fejlmelding';$('#merr').innerHTML='<div class="err">'+esc(e.message||String(e))+' Prøv igen, eller skriv direkte til jacob@osgroup.dk.</div>'}}
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-act]');if(!t)return;
+ if(t.dataset.act==='bug')openBug();else if(t.dataset.act==='bsend')sendBug(t)});
