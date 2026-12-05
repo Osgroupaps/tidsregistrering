@@ -315,8 +315,8 @@ document.addEventListener('change',ev=>{if(ev.target&&ev.target.id==='tpz')S.tpz
 document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
  if(a==='logout'){await sb.auth.signOut();location.reload()}
  else if(a==='role'){const u=t.dataset.u,nr=S.roles[u]==='admin'?'user':'admin';await guard(async()=>{const {error}=await sb.from('profiles').update({role:nr}).eq('id',u);if(error)throw error;S.roles[u]=nr})}
- else if(a==='invite'){const email=($('#in').value||'').trim(),name=($('#inm').value||'').trim();if(!/^\S+@\S+\.\S+$/.test(email)){S.err='Angiv en gyldig e-mail.';return render()}
-  await guard(async()=>{const {error}=await sb.functions.invoke('invite',{body:{email,name}});if(error)throw new Error('Invitationen kunne ikke sendes. Funktionen "invite" er muligvis ikke oprettet endnu. Du kan i stedet invitere i Supabase under Authentication → Users → Invite user.');S.ok='Invitation sendt til '+email+'.';await loadBase()})}});
+ else if(a==='invite'){const email=($('#in').value||'').trim(),name=($('#inm').value||'').trim();if(!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)){S.err='E-mailadressen "'+email+'" er ikke gyldig. Tjek for mellemrum, komma eller æ, ø og å.';return render()}
+  await guard(async()=>{const {data,error}=await sb.functions.invoke('invite',{body:{email,name}});if(error){let m='';try{const j=await error.context.json();m=j&&j.error||''}catch(_){}throw new Error('Invitationen kunne ikke sendes: '+(m||error.message||'ukendt fejl'))}S.ok=(data&&data.resent?'Medarbejderen findes allerede. Der er sendt et nyt link til at vælge adgangskode til ':'Invitation sendt til ')+email+'.';await loadBase()})}});
 window.addEventListener('online',()=>{S.offline=false;render()});window.addEventListener('offline',()=>{S.offline=true;render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sb&&uid&&S.loaded)loadTimer().then(render).catch(()=>{})});
 
