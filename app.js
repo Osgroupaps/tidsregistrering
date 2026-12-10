@@ -60,13 +60,15 @@ async function startTimer(){const p=S.proj;S.tpz=undefined;if(!p){S.err='Vælg e
  await guard(async()=>{const {error}=await sb.from('timers').upsert({user_id:uid,project_id:p,note:S.note||'',started_at:new Date().toISOString()});if(error)throw error;await loadTimer()})}
 const PAUSE_MIN=30;
 const pzNet=(m,pz)=>pz?Math.max(1,m-PAUSE_MIN):m;
+function endT(e){if(e.t1)return e.t1;const a=t2m(e.t0);if(a==null||!e.m)return '';const b=Math.min(a+e.m+(e.pz?PAUSE_MIN:0),1440);return pad(Math.floor(b/60))+':'+pad(b%60)}
+function daySpan(es){const a=es.map(e=>e.t0).filter(Boolean).sort(),b=es.map(endT).filter(Boolean).sort();return a.length&&b.length?a[0]+'–'+b[b.length-1]:''}
 async function stopTimer(){const t=S.timer;if(!t)return;const pz=S.tpz!==undefined?S.tpz:!!proj(t.p).pause;const mins=pzNet(Math.max(1,Math.round((Date.now()-t.start)/60000)),pz);const st=new Date(t.start);S.tpz=undefined;
- await guard(async()=>{await saveEntry(uid,{id:uidn(),d:ymd(st),m:Math.min(mins,1440),p:t.p,n:t.n||'',bl:true,pz:pz,t0:pad(st.getHours())+':'+pad(st.getMinutes())});const {error}=await sb.from('timers').delete().eq('user_id',uid);if(error)throw error;S.timer=null;S.note=''})}
+ await guard(async()=>{await saveEntry(uid,{id:uidn(),d:ymd(st),m:Math.min(mins,1440),p:t.p,n:t.n||'',bl:true,pz:pz,t0:pad(st.getHours())+':'+pad(st.getMinutes()),t1:pad(new Date().getHours())+':'+pad(new Date().getMinutes())});const {error}=await sb.from('timers').delete().eq('user_id',uid);if(error)throw error;S.timer=null;S.note=''})}
 
 /* ---------- modal: registrering ---------- */
 const projOptions=sel=>Object.keys(S.projects).filter(k=>S.projects[k].active!==false||k===sel).sort((a,b)=>S.projects[a].name.localeCompare(S.projects[b].name,'da'));
 function openEntry(e,u){e=e||{};u=u||uid;const isNew=!e.id;const projs=projOptions(e.p);
- const cur=Object.assign({d:todayS(),p:S.proj&&S.projects[S.proj]?S.proj:projs[0]||'',m:0,n:'',bl:true},e);if(isNew&&e.pz===undefined)cur.pz=!!(S.projects[cur.p]||{}).pause;const locked=!canEditE(cur.d);
+ const cur=Object.assign({d:todayS(),p:S.proj&&S.projects[S.proj]?S.proj:projs[0]||'',m:0,n:'',bl:true},e);if(cur.t0&&!cur.t1)cur.t1=endT(cur);if(isNew&&e.pz===undefined)cur.pz=!!(S.projects[cur.p]||{}).pause;const locked=!canEditE(cur.d);
  S.edT=u;
  $('#modal').innerHTML=`<div class="ov" data-act="mclose"><div class="md" role="dialog" aria-modal="true">
  <h2>${isNew?'Ny tidsregistrering':'Redigér registrering'}</h2>${u!==uid?'<div class="mu" style="margin-top:4px">For '+esc(nm(u))+'</div>':''}${locked?'<div class="inf" style="margin-top:10px">🔒 '+esc(mname(cur.d.slice(0,7)))+' er låst for redigering. Kontakt administrator, hvis noget skal rettes.</div>':''}
@@ -89,7 +91,7 @@ async function saveModal(){const c=S.editing,u=S.edT;const pz=$('#epz').checked;
  S.proj=p;closeModal();await guard(async()=>{await saveEntry(u,e,c.id?c.d.slice(0,7):null)})}
 
 /* ---------- fælles visning ---------- */
-function entryRow(e,u){const p=proj(e.p),lk=!canEditE(e.d);return `<div class="ent"><span class="dot" style="background:${esc(p.color||'#9aa5ab')}"></span><div class="sp1"><b>${esc(p.name)}</b> <span class="mu">${esc(p.client||'')}</span><div class="mu">${esc(e.n||'')}${e.t0&&e.t1?' · '+esc(e.t0)+'–'+esc(e.t1):''}${e.pz?' · pause −30 min':''}${e.bl===false?' · ikke fakturerbar':''}</div></div>${lk?'<span class="chip">🔒 Låst</span>':''}<span class="t">${hm(e.m)}</span><button class="b s" data-act="edit" data-id="${e.id}" data-d="${e.d}" data-u="${u||uid}">${lk?'Se':'Redigér'}</button></div>`}
+function entryRow(e,u){const p=proj(e.p),lk=!canEditE(e.d);return `<div class="ent"><span class="dot" style="background:${esc(p.color||'#9aa5ab')}"></span><div class="sp1"><b>${esc(p.name)}</b> <span class="mu">${esc(p.client||'')}</span><div class="mu">${esc(e.n||'')}${e.t0?' · '+esc(e.t0)+'–'+esc(endT(e)||'?'):''}${e.pz?' · pause −30 min':''}${e.bl===false?' · ikke fakturerbar':''}</div></div>${lk?'<span class="chip">🔒 Låst</span>':''}<span class="t">${hm(e.m)}</span><button class="b s" data-act="edit" data-id="${e.id}" data-d="${e.d}" data-u="${u||uid}">${lk?'Se':'Redigér'}</button></div>`}
 function hm2(ms){const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/3600)+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)}
 function lockInfo(ym){if(S.isAdmin)return '';return isLocked(ym+'-01')?`<div class="inf">🔒 ${esc(mname(ym))} er låst for redigering.</div>`:`<div class="inf">${esc(mname(ym))} kan rettes indtil ${esc(lockText(ym))}. Herefter låses måneden.</div>`}
 function weekEntries(w){const d6=addD(w,6);[w.slice(0,7),d6.slice(0,7)].forEach(watchMonth);return allMy().filter(e=>e.d>=w&&e.d<=d6)}
@@ -132,7 +134,7 @@ function vUge(){const w=S.week,days=[...Array(7)].map((_,i)=>addD(w,i));
  ${pids.map(p=>{const pe=all.filter(e=>e.p===p),pt=pe.reduce((s,e)=>s+e.m,0);return `<tr><td><span class="dot" style="display:inline-block;background:${esc(proj(p).color||'#999')};margin-right:8px"></span><b>${esc(proj(p).name)}</b><div class="mu" style="margin-left:18px">${esc(proj(p).client||'')}</div></td>${days.map(d=>{const m=pe.filter(e=>e.d===d).reduce((s,e)=>s+e.m,0);const ok=canEditE(d);return `<td class="${ok?'c':''} ${m?'':'z'} ${d===td?'td':''}" ${ok?`data-act="new" data-d="${d}" data-p="${p}"`:''}>${m?hm(m):'·'}</td>`}).join('')}<td class="n"><b>${hm(pt)}</b></td></tr>`}).join('')||`<tr><td colspan="9" class="empty">Ingen timer i denne uge endnu.</td></tr>`}</tbody>
  <tfoot><tr><td>I alt</td>${days.map(d=>{const m=all.filter(e=>e.d===d).reduce((s,e)=>s+e.m,0);return `<td class="${d===td?'td':''}">${m?hm(m):''}</td>`}).join('')}<td class="n">${hm(tot)}</td></tr></tfoot></table></div></div>`;
  days.forEach(d=>{const es=all.filter(e=>e.d===d).sort((a,b)=>(a.t0||'').localeCompare(b.t0||''));if(!es.length)return;const dt=es.reduce((s,e)=>s+e.m,0);
-  h+=`<div class="card"><div class="row"><h3 class="sp1">${dname(d)}${d===td?' <span class="pill">I dag</span>':''}</h3><span class="mu">${hm(dt)} t</span>${canEditE(d)?`<button class="b s" data-act="new" data-d="${d}">+</button>`:''}</div>${es.map(e=>entryRow(e)).join('')}</div>`});return h}
+  h+=`<div class="card"><div class="row"><h3 class="sp1">${dname(d)}${d===td?' <span class="pill">I dag</span>':''}</h3><span class="mu">${daySpan(es)?esc(daySpan(es))+' · ':''}${hm(dt)} t</span>${canEditE(d)?`<button class="b s" data-act="new" data-d="${d}">+</button>`:''}</div>${es.map(e=>entryRow(e)).join('')}</div>`});return h}
 
 function vMaaned(){const ym=S.mm;watchMonth(ym);const es=allMy().filter(e=>e.d.slice(0,7)===ym).sort((a,b)=>a.d.localeCompare(b.d)||(a.t0||'').localeCompare(b.t0||''));
  const tot=es.reduce((s,e)=>s+e.m,0);const byP={};es.forEach(e=>byP[e.p]=(byP[e.p]||0)+e.m);const [y,mo]=ym.split('-').map(Number);const prev=mo==1?(y-1)+'-12':y+'-'+pad(mo-1),next=mo==12?(y+1)+'-01':y+'-'+pad(mo+1);
