@@ -258,7 +258,8 @@ function bilagPdf(){const r=S.rep,rows=repRows().filter(e=>e.bl!==false);const A
  const byU={};rows.forEach(e=>(byU[e.u]=byU[e.u]||[]).push(e));const us=Object.keys(byU).sort((a,b)=>nm(a).localeCompare(nm(b),'da'));if(!us.length)return null;
  const P=mkPdf();const cust=r.c||[...new Set(rows.map(e=>proj(e.p).client||''))].filter(Boolean).join(', ')||'';
  us.forEach(u=>{P.np();let y=790;
-  P.rect(50,y-6,6,22,AC);P.text(64,y,FIRMA.n,15,{b:1,c:DK});P.text(64,y-14,'CVR '+FIRMA.cvr+' · '+FIRMA.adr,8.5,{c:MU});
+  if(P.logo&&LOGO_B64){P.logo(50,y-20,38);P.text(545,y+6,FIRMA.n,10.5,{b:1,c:DK,al:'r'});P.text(545,y-7,'CVR '+FIRMA.cvr+' · '+FIRMA.adr,8.5,{c:MU,al:'r'});P.line(50,y-28,545,y-28,AC,1.2)}
+  else{P.rect(50,y-6,6,22,AC);P.text(64,y,FIRMA.n,15,{b:1,c:DK});P.text(64,y-14,'CVR '+FIRMA.cvr+' · '+FIRMA.adr,8.5,{c:MU})}
   y-=52;P.text(50,y,'Timeoversigt',22,{b:1,c:DK});y-=26;
   const info=[['Medarbejder',nm(u)],['Kunde',cust||'—'],['Periode',mname(r.ym).replace(/^./,c=>c.toUpperCase())]];info.forEach(i=>{P.text(50,y,i[0],9.5,{c:MU});P.text(130,y,i[1],10.5,{b:1,c:DK});y-=16});y-=10;
   const head=()=>{P.rect(50,y-5,495,20,[.93,.96,.97]);P.text(56,y,'Dato',8.5,{b:1,c:MU});P.text(106,y,'Projekt',8.5,{b:1,c:MU});P.text(246,y,'Beskrivelse',8.5,{b:1,c:MU});P.text(540,y,'Timer',8.5,{b:1,c:MU,al:'r'});y-=24};head();

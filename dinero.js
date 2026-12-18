@@ -32,6 +32,8 @@ function pdfBuilder(){const pages=[];let cur=null;
    const xs=len;let x='xref\n0 '+(total+1)+'\n0000000000 65535 f \n';for(let i=1;i<=total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
    put(x+'trailer\n<< /Size '+(total+1)+' /Root 1 0 R >>\nstartxref\n'+xs+'\n%%EOF');
    const out=new Uint8Array(len);let o=0;chunks.forEach(c=>{out.set(c,o);o+=c.length});return out}};return A}
+/* Rapportens bilag (app.js) bruger samme PDF-bygger, så logoet kommer med */
+mkPdf=function(){const P=pdfBuilder();P.footers=function(label){P.each((i,n)=>{P.line(50,48,545,48);P.text(50,34,label,8,{c:[.45,.5,.5]});P.text(545,34,'Side '+(i+1)+' af '+n,8,{al:'r',c:[.45,.5,.5]})})};return P};
 function bilagLogoPdf(d){const r=S.rep,DK=[.08,.14,.17],MU=[.4,.46,.48],AC=[.85,.28,.06];const P=pdfBuilder();const emp=nm(d.u);
  const dm=s=>{const x=prs(s);return DAY[(x.getDay()+6)%7]+' '+pad(x.getDate())+'.'+pad(x.getMonth()+1)+'.'+x.getFullYear()};
  const newPage=()=>{P.np();P.logo(50,778,38);P.text(545,806,'Medarbejder',8.5,{al:'r',c:MU});P.text(545,790,emp,13,{b:1,al:'r',c:DK});P.line(50,768,545,768,AC,1.2);return 742};
