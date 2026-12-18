@@ -219,7 +219,7 @@ function vRep(){const r=S.rep;const loaded=!!S.adm[r.ym];
  let h=`<div class="card"><h2>Rapport og bilag</h2><div class="g2"><div><label for="ry">Måned</label><input id="ry" type="month" class="fl" value="${r.ym}"></div><div><label for="ru">Medarbejder</label><select id="ru" class="fl"><option value="">Alle</option>${S.members.map(u=>`<option value="${u}" ${r.u===u?'selected':''}>${esc(nm(u))}</option>`).join('')}</select></div>
  <div><label for="rc">Kunde</label><select id="rc" class="fl"><option value="">Alle</option>${clients().map(c=>`<option ${r.c===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
  <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);text-transform:none;letter-spacing:0;margin-top:14px"><input id="rr" type="checkbox" ${r.rate?'checked':''}> Vis timepris og beløb på bilaget</label>
- <div class="row" style="margin-top:14px"><button class="b a" data-act="rload">${loaded?'Opdatér':'Hent data'}</button><button class="b p" data-act="pdf" ${loaded?'':'disabled'}>Bilag (PDF)</button><button class="b" data-act="dinero" ${loaded?'':'disabled'}>Til Dinero (CSV)</button><button class="b" data-act="csv" ${loaded?'':'disabled'}>Detaljer (CSV)</button></div></div>`;
+ <div class="row" style="margin-top:14px"><button class="b a" data-act="rload">${loaded?'Opdatér':'Hent data'}</button><button class="b p" data-act="pdf" ${loaded?'':'disabled'}>Bilag (PDF) – afrundet</button><button class="b p" data-act="pdfa" ${loaded?'':'disabled'}>Faktisk tid (PDF)</button><button class="b" data-act="dinero" ${loaded?'':'disabled'}>Til Dinero (CSV)</button><button class="b" data-act="csv" ${loaded?'':'disabled'}>Detaljer (CSV)</button></div></div>`;
  if(S.admLoading)return h+'<div class="empty">Henter …</div>';if(!loaded)return h+'<div class="empty">Tryk “Hent data” for at se rapporten.</div>';
  const rows=repRows();const g={};rows.forEach(e=>{const p=proj(e.p),k=e.u+'|'+e.p;const o=g[k]=g[k]||{u:e.u,p:e.p,m:0,b:0,a:0};o.m+=e.m;if(e.bl!==false)o.b+=e.m;o.a+=amount(e)});
  const keys=Object.keys(g).sort((a,b)=>nm(g[a].u).localeCompare(nm(g[b].u),'da')||proj(g[a].p).name.localeCompare(proj(g[b].p).name,'da'));const tot=keys.reduce((s,k)=>({m:s.m+g[k].m,b:s.b+g[k].b,a:s.a+g[k].a}),{m:0,b:0,a:0});
@@ -254,13 +254,14 @@ function mkPdf(){const pages=[];let cur=null;
    pages.forEach((p,i)=>{const s=p.join('\n');add((5+2*i)+' 0 obj\n<< /Length '+s.length+' >>\nstream\n'+s+'\nendstream\nendobj\n');add((6+2*i)+' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(5+2*i)+' 0 R >>\nendobj\n')});
    const xs=out.length;out+='xref\n0 '+(offs.length+1)+'\n0000000000 65535 f \n'+offs.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+(offs.length+1)+' /Root 1 0 R >>\nstartxref\n'+xs+'\n%%EOF';
    const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u}};return A}
-function bilagPdf(){const r=S.rep,rows=repRows().filter(e=>e.bl!==false);const AC=[.85,.28,.06],DK=[.08,.14,.17],MU=[.4,.46,.48];
+const q15=m=>Math.ceil(m/15)*15;
+function bilagPdf(actual){const r=S.rep,rows=repRows().filter(e=>actual||e.bl!==false).map(e=>actual?e:Object.assign({},e,{m:q15(e.m)}));const AC=[.85,.28,.06],DK=[.08,.14,.17],MU=[.4,.46,.48];
  const byU={};rows.forEach(e=>(byU[e.u]=byU[e.u]||[]).push(e));const us=Object.keys(byU).sort((a,b)=>nm(a).localeCompare(nm(b),'da'));if(!us.length)return null;
  const P=mkPdf();const cust=r.c||[...new Set(rows.map(e=>proj(e.p).client||''))].filter(Boolean).join(', ')||'';
  us.forEach(u=>{P.np();let y=790;
   if(P.logo&&LOGO_B64){P.logo(50,y-20,38);P.text(545,y+6,FIRMA.n,10.5,{b:1,c:DK,al:'r'});P.text(545,y-7,'CVR '+FIRMA.cvr+' · '+FIRMA.adr,8.5,{c:MU,al:'r'});P.line(50,y-28,545,y-28,AC,1.2)}
   else{P.rect(50,y-6,6,22,AC);P.text(64,y,FIRMA.n,15,{b:1,c:DK});P.text(64,y-14,'CVR '+FIRMA.cvr+' · '+FIRMA.adr,8.5,{c:MU})}
-  y-=52;P.text(50,y,'Timeoversigt',22,{b:1,c:DK});y-=26;
+  y-=52;P.text(50,y,actual?'Timeoversigt – faktisk tid':'Timeoversigt',22,{b:1,c:DK});y-=26;
   const info=[['Medarbejder',nm(u)],['Kunde',cust||'—'],['Periode',mname(r.ym).replace(/^./,c=>c.toUpperCase())]];info.forEach(i=>{P.text(50,y,i[0],9.5,{c:MU});P.text(130,y,i[1],10.5,{b:1,c:DK});y-=16});y-=10;
   const head=()=>{P.rect(50,y-5,495,20,[.93,.96,.97]);P.text(56,y,'Dato',8.5,{b:1,c:MU});P.text(106,y,'Projekt',8.5,{b:1,c:MU});P.text(246,y,'Beskrivelse',8.5,{b:1,c:MU});P.text(540,y,'Timer',8.5,{b:1,c:MU,al:'r'});y-=24};head();
   let sum=0;const per={};
@@ -270,10 +271,10 @@ function bilagPdf(){const r=S.rep,rows=repRows().filter(e=>e.bl!==false);const A
    y-=hh;P.line(50,y+8,545,y+8);sum+=e.m;per[e.p]=(per[e.p]||0)+e.m});
   if(y<150){P.np();y=800}
   y-=6;P.text(246,y,'Timer i alt',11,{b:1,c:DK});P.text(540,y,hm(sum)+' ('+dec(sum)+' t)',11,{b:1,c:DK,al:'r'});y-=24;
-  if(r.rate){P.text(50,y,'Fakturagrundlag (ekskl. moms)',10,{b:1,c:DK});y-=16;let total=0;
+  if(r.rate&&!actual){P.text(50,y,'Fakturagrundlag (ekskl. moms)',10,{b:1,c:DK});y-=16;let total=0;
    Object.keys(per).forEach(p=>{const pr=proj(p),h=per[p]/60,a=h*(pr.rate||0);total+=a;P.text(56,y,pr.name,9,{c:DK});P.text(400,y,dec(per[p])+' t × '+kr(pr.rate||0),9,{c:MU,al:'r'});P.text(540,y,kr(a),9,{c:DK,al:'r'});y-=14});
    P.line(300,y+8,545,y+8,[.5,.5,.5]);P.text(400,y-4,'I alt ekskl. moms',9.5,{b:1,c:DK,al:'r'});P.text(540,y-4,kr(total),9.5,{b:1,c:DK,al:'r'})}});
- P.footers(FIRMA.n+' · Timeoversigt '+mname(r.ym)+' · Genereret '+todayS().split('-').reverse().join('.'));return P.build()}
+ P.footers(FIRMA.n+(actual?' · Faktisk tid ':' · Timeoversigt, timer afrundet op til kvarter ')+mname(r.ym)+' · Genereret '+todayS().split('-').reverse().join('.'));return P.build()}
 
 /* ----- team ----- */
 function vTeam(){const now=todayS().slice(0,7);const d=S.adm[now];
@@ -308,7 +309,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-ac
  else if(a==='rload'){syncRep();delete S.adm[S.rep.ym];loadAdmin([S.rep.ym])}
  else if(a==='csv'){syncRep();saveFile('timer-'+S.rep.ym+'.csv',csvDetail())}
  else if(a==='dinero'){syncRep();saveFile('dinero-fakturagrundlag-'+S.rep.ym+'.csv',csvDinero())}
- else if(a==='pdf'){syncRep();const b=bilagPdf();if(!b){S.err='Ingen fakturerbare timer at lave bilag af med de valgte filtre.';return render()}saveFile('bilag-'+S.rep.ym+(S.rep.u?'-'+nm(S.rep.u).toLowerCase().replace(/[^a-z0-9æøå]+/g,'-'):'')+'.pdf',b)}
+ else if((a==='pdf'||a==='pdfa')){syncRep();const b=bilagPdf(a==='pdfa');if(!b){S.err='Ingen fakturerbare timer at lave bilag af med de valgte filtre.';return render()}saveFile((a==='pdfa'?'faktisk-tid-':'bilag-')+S.rep.ym+(S.rep.u?'-'+nm(S.rep.u).toLowerCase().replace(/[^a-z0-9æøå]+/g,'-'):'')+'.pdf',b)}
  else if(a==='tload')loadAdmin([todayS().slice(0,7)])});
 document.addEventListener('change',ev=>{if(S.view==='rep'&&/^r[yucr]$/.test(ev.target.id)){syncRep();render()}if(S.view==='emp'&&ev.target.id==='eu'){S.emp.u=ev.target.value;render()}});
 

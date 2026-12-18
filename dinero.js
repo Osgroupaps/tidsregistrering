@@ -42,13 +42,13 @@ function bilagLogoPdf(d){const r=S.rep,DK=[.08,.14,.17],MU=[.4,.46,.48],AC=[.85,
  [['Medarbejder',emp],['Kunde',d.c||'—'],['Periode',mname(r.ym).replace(/^./,c=>c.toUpperCase())]].forEach(i=>{P.text(50,y,i[0],9.5,{c:MU});P.text(130,y,i[1],10.5,{b:1,c:DK});y-=16});y-=8;
  const head=()=>{P.rect(50,y-5,495,20,[.93,.96,.97]);P.text(56,y,'Dato',8.5,{b:1,c:MU});P.text(150,y,'Projekt',8.5,{b:1,c:MU});P.text(290,y,'Beskrivelse',8.5,{b:1,c:MU});P.text(540,y,'Timer',8.5,{b:1,c:MU,al:'r'});y-=24};head();
  let sum=0,last='';const per={};
- d.rows.forEach(e=>{const p=proj(e.p),pl=wrap(p.name,9,130),dl=wrap(e.n||'',9,215),hh=Math.max(pl.length,dl.length)*12+6;
+ d.rows.map(e=>Object.assign({},e,{m:q15(e.m)})).forEach(e=>{const p=proj(e.p),pl=wrap(p.name,9,130),dl=wrap(e.n||'',9,215),hh=Math.max(pl.length,dl.length)*12+6;
   if(y-hh<80){y=newPage();head();last=''}
   if(e.d!==last){P.text(56,y,dm(e.d),9,{b:1,c:DK});last=e.d}
   pl.forEach((l,i)=>P.text(150,y-i*12,l,9,{c:DK}));dl.forEach((l,i)=>P.text(290,y-i*12,l,9,{c:DK}));P.text(540,y,hm(e.m),9,{c:DK,al:'r'});
   y-=hh;P.line(50,y+8,545,y+8);sum+=e.m;per[e.p]=(per[e.p]||0)+e.m});
  if(y<130){y=newPage()}
- y-=8;P.text(290,y,'Timer i alt',11,{b:1,c:DK});P.text(540,y,hm(sum)+' ('+dec(sum)+' t)',11,{b:1,c:DK,al:'r'});y-=22;
+ y-=8;P.text(290,y,'Timer i alt',11,{b:1,c:DK});P.text(540,y,hm(sum)+' ('+dec(sum)+' t)',11,{b:1,c:DK,al:'r'});y-=14;P.text(50,y,'Timer er afrundet op til nærmeste kvarter pr. registrering.',8,{c:MU});y-=14;
  if(Object.keys(per).length>1){P.text(50,y,'Fordelt på projekt',9.5,{b:1,c:MU});y-=14;Object.keys(per).forEach(k=>{if(y<80){y=newPage()}P.text(56,y,proj(k).name,9,{c:DK});P.text(540,y,hm(per[k])+' ('+dec(per[k])+' t)',9,{al:'r',c:DK});y-=13})}
  P.each((i,n)=>{P.line(50,56,545,56);P.text(50,42,FIRMA.n+' · '+FIRMA.adr+' · CVR '+FIRMA.cvr+' · '+FIRMA2.web,8,{c:MU});P.text(545,42,'Side '+(i+1)+' af '+n,8,{al:'r',c:MU})});
  return P.build()}
