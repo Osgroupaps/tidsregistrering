@@ -146,11 +146,12 @@ function vMaaned(){const ym=S.mm;watchMonth(ym);const es=allMy().filter(e=>e.d.s
 
 /* ----- admin: medarbejdere ----- */
 /* ----- admin: data ----- */
-async function loadProjects(){const ps=await fetchAll(()=>sb.from('projects').select('*').order('name'));const old=S.projects||{};S.projects={};ps.forEach(p=>S.projects[p.id]={name:p.name,client:p.client||'',cvr:p.cvr||'',color:p.color||'#d9480f',active:p.active,pause:!!p.pause_default,rate:(old[p.id]||{}).rate})}
+/* Kunde, CVR og timepris ligger i project_rates, som kun administratorer kan læse */
+async function loadProjects(){const ps=await fetchAll(()=>sb.from('projects').select('*').order('name'));const old=S.projects||{};S.projects={};ps.forEach(p=>S.projects[p.id]={name:p.name,client:(old[p.id]||{}).client||'',cvr:(old[p.id]||{}).cvr||'',color:p.color||'#d9480f',active:p.active,pause:!!p.pause_default,rate:(old[p.id]||{}).rate})}
 async function loadBase(){
  if(!S.isAdmin)return loadProjects();
  const [,rs,pr,as]=await Promise.all([loadProjects(),fetchAll(()=>sb.from('project_rates').select('*')),fetchAll(()=>sb.from('profiles').select('*').order('name')),fetchAll(()=>sb.from('assignments').select('*'))]);
- {rs.forEach(r=>{if(S.projects[r.project_id])S.projects[r.project_id].rate=Number(r.rate)});
+ {rs.forEach(r=>{const p=S.projects[r.project_id];if(p){p.rate=Number(r.rate);p.client=r.client||'';p.cvr=r.cvr||''}});
   S.members=pr.map(p=>p.id);pr.forEach(p=>{S.names[p.id]=p.name||'';S.emails[p.id]=p.email;S.roles[p.id]=p.role});
   S.assignAll={};as.forEach(a=>(S.assignAll[a.user_id]=S.assignAll[a.user_id]||{})[a.project_id]=true)}}
 async function loadAdmin(months){S.admLoading=true;render();
@@ -193,7 +194,7 @@ document.addEventListener('change',async ev=>{const t=ev.target;if(!t||!t.id)ret
   const d=await cvrLookup('vat='+v);if(d&&$('#pcs').value==='__new'&&!$('#pc').value.trim())$('#pc').value=d.name}});
 function openProj(id){const p=id?S.projects[id]:{name:'',client:'',cvr:'',rate:'',active:true};const cl=clients();
  $('#modal').innerHTML=`<div class="ov" data-act="mclose"><div class="md" role="dialog" aria-modal="true"><h2>${id?'Redigér projekt':'Nyt projekt'}</h2>
- <label for="pn">Projektnavn</label><input id="pn" class="fl" value="${esc(p.name)}"><div class="g2"><div><label for="pcs">Kunde</label>${custSelect(p.client||'')}<input id="pc" class="fl" placeholder="Kundens navn" style="${cl.length&&(!p.client||cl.includes(p.client))?'display:none;':''}margin-top:8px" value="${esc(p.client||'')}"></div><div><label for="pv">Kundens CVR</label><input id="pv" class="fl" inputmode="numeric" value="${esc(p.cvr||'')}"><div id="pvh" class="mu" style="font-size:12px;margin-top:4px"></div></div></div>
+ <label for="pn">Projektnavn</label><input id="pn" class="fl" value="${esc(p.name)}"><div class="g2"><div><label for="pcs">Kunde (kun synlig for administratorer)</label>${custSelect(p.client||'')}<input id="pc" class="fl" placeholder="Kundens navn" style="${cl.length&&(!p.client||cl.includes(p.client))?'display:none;':''}margin-top:8px" value="${esc(p.client||'')}"></div><div><label for="pv">Kundens CVR</label><input id="pv" class="fl" inputmode="numeric" value="${esc(p.cvr||'')}"><div id="pvh" class="mu" style="font-size:12px;margin-top:4px"></div></div></div>
  <label for="pr">Timepris (kr., kun synlig for administratorer)</label><input id="pr" class="fl" inputmode="numeric" value="${esc(p.rate||'')}">
  <label>Pause</label><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);text-transform:none;letter-spacing:0;margin:2px 0 18px"><input id="pp" type="checkbox" ${p.pause?'checked':''}> Pause som standard (trækker 30 min fra hver registrering)</label>
  <label>Tildelte medarbejdere</label><div id="pm">${S.members.length?S.members.map(u=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);text-transform:none;letter-spacing:0;margin:6px 0"><input type="checkbox" data-u="${u}" ${id&&(S.assignAll[u]||{})[id]?'checked':''}> ${esc(nm(u))}</label>`).join(''):'<div class="mu">Ingen medarbejdere endnu. De vises her, når de har åbnet siden første gang.</div>'}</div>
@@ -201,9 +202,9 @@ function openProj(id){const p=id?S.projects[id]:{name:'',client:'',cvr:'',rate:'
  <div id="merr"></div><div class="row" style="margin-top:16px"><button class="b a" data-act="psave" data-id="${id||''}">Gem</button><button class="b" data-act="mclose">Annullér</button><span class="sp1"></span>${id?'<button class="b d" data-act="pdel" data-id="'+id+'">Slet</button>':''}</div></div></div>`}
 async function saveProj(id){const n=$('#pn').value.trim();if(!n){$('#merr').innerHTML='<div class="err">Angiv et projektnavn.</div>';return}
  const k=id||uidn();const col=(S.projects[id]||{}).color||PALETTE[Object.keys(S.projects).length%PALETTE.length];
- const o={id:k,name:n,client:$('#pc').value.trim(),cvr:$('#pv').value.replace(/\D/g,''),active:$('#pa').checked,pause_default:$('#pp').checked,color:col};const rate=Number($('#pr').value.replace(',','.'))||0;
+ const client=$('#pc').value.trim(),cvr=$('#pv').value.replace(/\D/g,'');const o={id:k,name:n,active:$('#pa').checked,pause_default:$('#pp').checked,color:col};const rate=Number($('#pr').value.replace(',','.'))||0;
  const chosen={};document.querySelectorAll('#pm input[data-u]').forEach(c=>chosen[c.dataset.u]=c.checked);
- closeModal();await guard(async()=>{let r=await sb.from('projects').upsert(o);if(r.error)throw r.error;r=await sb.from('project_rates').upsert({project_id:k,rate});if(r.error)throw r.error;
+ closeModal();await guard(async()=>{let r=await sb.from('projects').upsert(o);if(r.error)throw r.error;r=await sb.from('project_rates').upsert({project_id:k,rate,client,cvr});if(r.error)throw r.error;
   const add=[],del=[];for(const u of S.members){const had=!!(S.assignAll[u]||{})[k],want=!!chosen[u];if(want&&!had)add.push({user_id:u,project_id:k});if(!want&&had)del.push(u)}
   if(add.length){r=await sb.from('assignments').insert(add);if(r.error)throw r.error}
   for(const u of del){r=await sb.from('assignments').delete().eq('user_id',u).eq('project_id',k);if(r.error)throw r.error}
