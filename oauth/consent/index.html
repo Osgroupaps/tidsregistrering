@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://shuzrwhgosgldjohoxew.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Godkend adgang – OS Group</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#f3f5f8;color:#16202b;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}main{width:100%;max-width:440px;background:#fff;border:1px solid #dde3ea;border-radius:14px;padding:28px}img{height:48px;display:block;margin-bottom:20px}h1{font-size:22px;line-height:1.25;margin:0 0 8px}p{margin:0 0 14px}ul{margin:0 0 16px;padding-left:20px}label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}input{width:100%;padding:11px 12px;font:inherit;border:1px solid #b8c2cd;border-radius:8px}button{width:100%;padding:12px;font:inherit;font-weight:600;border-radius:8px;border:1px solid #1d5ea8;background:#1d5ea8;color:#fff;margin-top:12px;cursor:pointer}button.s{background:#fff;color:#1d5ea8}button:disabled{opacity:.6}:focus-visible{outline:3px solid #8db8ea;outline-offset:2px}.m{color:#526070;font-size:14px;overflow-wrap:anywhere}.e{background:#fdecea;color:#8c1d13;border-radius:8px;padding:10px 12px;margin-bottom:12px}</style></head>
+<body><main><img src="/logo.png" alt="OS Group"><div id="v" aria-live="polite"><p>Indlæser …</p></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/config.js"></script>
+<script>
+(async()=>{
+ const V=document.getElementById('v'),C=window.APP_CONFIG,id=new URLSearchParams(location.search).get('authorization_id');
+ const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n},show=(...n)=>V.replaceChildren(...n);
+ const stop=t=>show(el('h1','Adgangen kunne ikke godkendes'),el('div',t,'e'),el('p','Start forfra i Claude, og prøv igen.','m'));
+ /* Kun Claudes egen adresse accepteres som modtager */
+ const okUrl=u=>{try{const x=new URL(u);return x.protocol==='https:'&&(x.hostname==='claude.ai'||x.hostname==='claude.com')}catch(e){return false}};
+ const go=u=>okUrl(u)?location.replace(u):stop('Modtageradressen er ikke Claude, så adgangen er stoppet.');
+ if(!id||!/^[\w-]{8,200}$/.test(id))return stop('Linket er ugyldigt eller udløbet.');
+ const sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
+ function login(msg){
+  const e=el('input'),p=el('input'),b=el('button','Log ind'),l1=el('label','E-mail'),l2=el('label','Adgangskode');e.type='email';e.id='e';l1.htmlFor='e';e.autocomplete='username';p.type='password';p.id='p';l2.htmlFor='p';p.autocomplete='current-password';
+  const n=[el('h1','Log ind for at fortsætte'),el('p','Brug samme login som til tidsregistreringen.','m')];if(msg)n.push(el('div',msg,'e'));show(...n,l1,e,l2,p,b);
+  const f=async()=>{b.disabled=true;const {error}=await sb.auth.signInWithPassword({email:e.value.trim(),password:p.value});error?login('Forkert e-mail eller adgangskode.'):ask()};b.onclick=f;p.onkeydown=k=>{if(k.key==='Enter')f()}}
+ async function ask(){
+  const {data:s}=await sb.auth.getSession();if(!s.session)return login();
+  const {data:d,error}=await sb.auth.oauth.getAuthorizationDetails(id);if(error||!d)return stop('Anmodningen er udløbet eller hører til en anden bruger.');
+  if(!d.authorization_id&&d.redirect_url)return go(d.redirect_url);
+  const to=d.redirect_uri||d.redirect_url||'';if(!okUrl(to))return stop('Modtageradressen er ikke Claude, så adgangen er stoppet.');
+  const y=el('button','Godkend'),n=el('button','Afvis','s'),u=el('ul');['Søge i og læse mails og vedhæftede filer i jacob@osgroup.dk','Se din e-mailadresse'].forEach(t=>u.append(el('li',t)));
+  show(el('h1',(d.client&&d.client.name||'En app')+' vil have læseadgang til OS Mail'),el('p','Appen får lov til at:'),u,el('p','Den kan ikke sende, ændre eller slette mails. Kun Jacob kan bruge adgangen.'),el('p','Logget ind som '+s.session.user.email+'. Sendes videre til '+new URL(to).hostname+'.','m'),y,n);
+  const act=async k=>{y.disabled=n.disabled=true;const r=await sb.auth.oauth[k](id,{skipBrowserRedirect:true});r.error||!r.data?stop('Der opstod en fejl. Prøv igen.'):go(r.data.redirect_url||r.data.redirect_to)};
+  y.onclick=()=>act('approveAuthorization');n.onclick=()=>act('denyAuthorization')}
+ ask().catch(()=>stop('Der opstod en fejl. Prøv igen.'));
+})();
+</script></body></html>
